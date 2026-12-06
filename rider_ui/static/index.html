@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1B2E">
+<title>Rider Co-Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1B2E; --ink-2:#15263F; --ink-3:#1E3353;
+    --paper:#F4F7FB; --muted:#9FB0C8; --line:#2A4061;
+    --mango:#FFB13D; --mango-deep:#E8941A;
+    --ok:#4CD39A; --warn:#FF6B6B; --info:#6FB5FF;
+    --radius:18px;
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+    box-sizing:border-box;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:Manrope,"Segoe UI",Roboto,system-ui,sans-serif;
+    background:var(--ink); color:var(--paper);
+    display:flex; flex-direction:column; min-height:100%;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px 10px;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .mark{width:34px;height:34px;border-radius:10px;background:var(--mango);display:grid;place-items:center;color:var(--ink);font-weight:800;font-size:15px}
+  .brand h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.01em}
+  .brand small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:1px}
+  .conn{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .conn i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+  .conn.on i{background:var(--ok)} .conn.err i{background:var(--warn)}
+
+  .order{
+    margin:0 18px; display:flex; gap:8px; align-items:center;
+  }
+  .order label{font-size:13px;color:var(--muted)}
+  .order select{
+    background:var(--ink-2); color:var(--paper); border:1px solid var(--line); border-radius:10px;
+    padding:8px 10px; font:inherit; font-weight:600; font-size:14px;
+  }
+  .order .reset{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 10px;font:inherit;font-size:12px}
+
+  .status{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:12px 18px 0;
+  }
+  @media (max-width:480px){ .status{grid-template-columns:repeat(2,1fr)} .tile{min-height:56px} }
+  .tile{
+    background:var(--ink-2); border-radius:14px; padding:10px 10px 9px; min-height:62px;
+    border-left:3px solid var(--line); transition:border-color .3s, background .3s;
+  }
+  .tile .k{font-size:11px;color:var(--muted);font-weight:600}
+  .tile .v{font-size:14px;font-weight:700;margin-top:4px;line-height:1.2;word-break:break-word}
+  .tile.good{border-left-color:var(--ok)} .tile.bad{border-left-color:var(--warn)} .tile.mango{border-left-color:var(--mango)}
+
+  main{
+    flex:1; margin:12px 18px 0; display:flex; flex-direction:column; gap:10px; min-height:0;
+  }
+  .activity{
+    font-size:13px; color:var(--muted); min-height:18px; display:flex; align-items:center; gap:8px;
+  }
+  .activity b{color:var(--mango);font-weight:700}
+  .activity .ok{color:var(--ok)}
+  .chat{
+    flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-bottom:8px;
+    scroll-behavior:smooth;
+  }
+  .bubble{
+    max-width:86%; padding:10px 13px; border-radius:var(--radius); font-size:15px; line-height:1.4;
+    font-weight:500; white-space:pre-wrap;
+  }
+  .bubble.user{align-self:flex-end;background:var(--ink-3);border-bottom-right-radius:6px}
+  .bubble.agent{align-self:flex-start;background:var(--mango);color:var(--ink);border-bottom-left-radius:6px;font-weight:600}
+  .bubble.sys{align-self:center;background:transparent;color:var(--muted);font-size:13px;text-align:center}
+  .bubble.err{align-self:center;background:#3A1E26;color:#FFC9C9;font-size:13px}
+
+  .cam{
+    position:relative; width:112px; height:84px; border-radius:12px; overflow:hidden; background:#000;
+    border:1px solid var(--line); flex:none;
+  }
+  .cam video{width:100%;height:100%;object-fit:cover}
+  .cam video.mirror{transform:scaleX(-1)}
+  .cam .flip{position:absolute;right:4px;bottom:4px;width:30px;height:30px;border-radius:8px;border:0;background:rgba(14,27,46,.75);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .cam .flip svg{width:16px;height:16px}
+  .cam.off{display:none}
+
+  .dock{
+    position:sticky; bottom:0; background:linear-gradient(180deg, rgba(14,27,46,0) 0%, var(--ink) 30%);
+    padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));
+  }
+  .row{display:flex;align-items:flex-end;gap:12px}
+  .talk{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .mic{
+    width:86px; height:86px; border-radius:50%; border:0; cursor:pointer;
+    background:var(--mango); color:var(--ink); display:grid; place-items:center;
+    box-shadow:0 10px 30px rgba(255,177,61,.25);
+    position:relative; touch-action:manipulation;
+  }
+  .mic:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+  .mic svg{width:34px;height:34px}
+  .mic.live{background:var(--warn);color:#fff;box-shadow:0 10px 30px rgba(255,107,107,.3)}
+  .mic.live::after{
+    content:""; position:absolute; inset:-8px; border-radius:50%; border:3px solid var(--warn);
+    animation:ring 1.4s ease-out infinite; opacity:.8;
+  }
+  @keyframes ring{from{transform:scale(.9);opacity:.8}to{transform:scale(1.35);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.mic.live::after{animation:none}}
+  .hint{font-size:13px;color:var(--muted);font-weight:600}
+  .side{display:flex;flex-direction:column;gap:8px;align-items:center;flex:none}
+  .ghost{
+    width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--ink-2);
+    color:var(--paper);display:grid;place-items:center;cursor:pointer;
+  }
+  .ghost.on{background:var(--info);color:var(--ink);border-color:transparent}
+  .ghost svg{width:22px;height:22px}
+  .typed{
+    margin-top:10px; display:flex; gap:8px;
+  }
+  .typed input{
+    flex:1; background:var(--ink-2); border:1px solid var(--line); color:var(--paper); border-radius:12px;
+    padding:11px 12px; font:inherit; font-size:14px;
+  }
+  .typed button{background:var(--ink-3);color:var(--paper);border:0;border-radius:12px;padding:0 14px;font:inherit;font-weight:700}
+  .typed.hidden{display:none}
+
+  @media (min-width:720px){
+    body{max-width:720px;margin:0 auto}
+    .bubble{font-size:16px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="mark">RC</div>
+    <div><h1>Rider Co-Pilot</h1><small>Searce Solver V3</small></div>
+  </div>
+  <div class="conn" id="conn"><i></i><span>Not connected</span></div>
+</header>
+
+<div class="order">
+  <label for="orderSel">Order</label>
+  <select id="orderSel">
+    <option value="8841">8841 · milk, bread, eggs</option>
+    <option value="8842">8842 · chips, earbuds</option>
+  </select>
+  <button class="reset" id="refreshBtn" type="button">Refresh</button>
+</div>
+
+<section class="status" aria-label="Live order status">
+  <div class="tile" id="tStatus"><div class="k">Order</div><div class="v">—</div></div>
+  <div class="tile" id="tGeo"><div class="k">Geofence</div><div class="v">—</div></div>
+  <div class="tile" id="tWallet"><div class="k">Wallet</div><div class="v">—</div></div>
+  <div class="tile" id="tOtp"><div class="k">Customer OTP</div><div class="v">—</div></div>
+</section>
+
+<main>
+  <div class="activity" id="activity">Tap the orange button and describe the problem.</div>
+  <div class="chat" id="chat"></div>
+</main>
+
+<div class="dock">
+  <div class="row">
+    <div class="cam off" id="camBox">
+      <video id="cam" class="mirror" autoplay muted playsinline></video>
+      <button class="flip" id="flipBtn" type="button" aria-label="Switch camera" title="Switch camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.7L4 16M4 20v-4h4"/></svg>
+      </button>
+    </div>
+    <div class="talk">
+      <button class="mic" id="micBtn" type="button" aria-label="Start talking">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <div class="hint" id="hint">Start talking</div>
+    </div>
+    <div class="side">
+      <button class="ghost" id="camBtn" type="button" aria-label="Show item on camera" title="Camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+      </button>
+      <button class="ghost" id="kbBtn" type="button" aria-label="Type instead" title="Type">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>
+      </button>
+    </div>
+  </div>
+  <form class="typed hidden" id="typed">
+    <input id="typedIn" placeholder="Type a message (fallback if the mic fails)" autocomplete="off">
+    <button type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+(() => {
+  // ---------- elements
+  const $ = id => document.getElementById(id);
+  const chat=$('chat'), activity=$('activity'), micBtn=$('micBtn'), hint=$('hint'),
+        camBtn=$('camBtn'), camBox=$('camBox'), camEl=$('cam'), conn=$('conn'),
+        kbBtn=$('kbBtn'), typed=$('typed'), typedIn=$('typedIn'), orderSel=$('orderSel');
+
+  // ---------- helpers
+  const b64 = buf => { let s=''; const b=new Uint8Array(buf); for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); };
+  const unb64 = s => { const bin=atob(s); const b=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return b.buffer; };
+  function bubble(role,text){ const d=document.createElement('div'); d.className='bubble '+role; d.textContent=text; chat.appendChild(d); chat.scrollTop=chat.scrollHeight; return d; }
+  function setConn(state,label){ conn.className='conn '+state; conn.querySelector('span').textContent=label; }
+  const TOOL_LABEL={
+    verify_order_sku:'Checking the item against the order…',
+    check_return_sop:'Looking up the return policy…',
+    resolve_damaged_delivery:'Dispatching replacement, unlocking rider…',
+    trigger_doorstep_mediation:'Verifying customer OTP…'
+  };
+
+  // ---------- status strip
+  async function refreshStatus(){
+    try{
+      const r=await fetch('/api/status/'+orderSel.value,{cache:'no-store'}); if(!r.ok) return;
+      const s=await r.json();
+      const st=$('tStatus'), ge=$('tGeo'), wa=$('tWallet'), ot=$('tOtp');
+      const STATUS={OUT_FOR_DELIVERY:'On the way',REPLACEMENT_DISPATCHED:'Replaced',CUSTOMER_ACKNOWLEDGED_REPLACEMENT:'Closed'};
+      st.querySelector('.v').textContent=STATUS[s.status]||(s.status||'—').replaceAll('_',' ').toLowerCase();
+      st.className='tile '+(s.status==='OUT_FOR_DELIVERY'?'':(s.status?'good':''));
+      ge.querySelector('.v').textContent=s.geofence_locked===false?'Unlocked':'Locked';
+      ge.className='tile '+(s.geofence_locked===false?'good':'bad');
+      wa.querySelector('.v').textContent='₹'+(s.wallet_balance_inr??'—');
+      wa.className='tile '+(s.claim?'mango':'');
+      ot.querySelector('.v').textContent=s.otp_verified?'Verified':'Pending';
+      ot.className='tile '+(s.otp_verified?'good':'');
+    }catch(e){}
+  }
+  orderSel.addEventListener('change',refreshStatus);
+  $('refreshBtn').addEventListener('click',refreshStatus);
+  refreshStatus(); setInterval(refreshStatus,3000);
+
+  // ---------- audio worklets (inline so this stays one file)
+  const RECORDER=`class R extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(!c)return true;const o=new Int16Array(c.length);for(let k=0;k<c.length;k++){const s=Math.max(-1,Math.min(1,c[k]));o[k]=s<0?s*0x8000:s*0x7FFF}this.port.postMessage(o.buffer,[o.buffer]);return true}}registerProcessor('rec',R);`;
+  const PLAYER=`class P extends AudioWorkletProcessor{constructor(){super();this.q=[];this.cur=null;this.off=0;this.port.onmessage=e=>{if(e.data==='clear'){this.q=[];this.cur=null;this.off=0}else this.q.push(new Int16Array(e.data))}}process(_,o){const out=o[0][0];for(let i=0;i<out.length;i++){if(!this.cur||this.off>=this.cur.length){this.cur=this.q.shift();this.off=0;if(!this.cur){out[i]=0;continue}}out[i]=this.cur[this.off++]/32768}return true}}registerProcessor('player',P);`;
+  const modURL = code => URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
+
+  let ws=null, inCtx=null, outCtx=null, player=null, micStream=null, recNode=null;
+  let camStream=null, camTimer=null, live=false, facing='environment'; // back camera first
+  let agentBubble=null, userBubble=null, pending=[], pendingLen=0;
+
+  // ---------- connection
+  function connect(){
+    return new Promise((resolve,reject)=>{
+      const proto=location.protocol==='https:'?'wss':'ws';
+      const uid='rider-'+Math.random().toString(36).slice(2,8);
+      ws=new WebSocket(`${proto}://${location.host}/ws/${uid}`);
+      setConn('','Connecting…');
+      ws.onopen=()=>{};
+      ws.onmessage=ev=>{
+        const m=JSON.parse(ev.data);
+        if(m.type==='ready'){ setConn('on','Live'); resolve(); return; }
+        if(m.type==='audio'){ if(player) player.port.postMessage(unb64(m.data)); return; }
+        if(m.type==='control'){
+          if(m.interrupted && player) player.port.postMessage('clear');
+          if(m.turn_complete){ agentBubble=null; userBubble=null; activity.textContent='Listening…'; refreshStatus(); }
+          return;
+        }
+        if(m.type==='transcript'){
+          if(m.role==='user'){ if(!userBubble) userBubble=bubble('user',''); userBubble.textContent+=m.text; }
+          else { if(!agentBubble) agentBubble=bubble('agent',''); agentBubble.textContent+=m.text; }
+          chat.scrollTop=chat.scrollHeight; return;
+        }
+        if(m.type==='tool_call'){ activity.innerHTML='<b>●</b> '+(TOOL_LABEL[m.name]||m.name); return; }
+        if(m.type==='tool_result'){
+          const r=m.result||{}; let note='';
+          if(m.name==='verify_order_sku') note=r.match_status?`Item matched: ${r.expected_item||''}`:`Item does not match the order`;
+          if(m.name==='check_return_sop') note=`Policy ${r.policy_clause||''}: ${(r.decision||'').replaceAll('_',' ').toLowerCase()}`;
+          if(m.name==='resolve_damaged_delivery') note=r.status==='APPROVED'?`Replacement in ${r.replacement_eta_mins} min · rider unlocked · ₹${r.credited_inr} credited`:'Blocked: verification failed';
+          if(m.name==='trigger_doorstep_mediation') note=r.otp_verified?'OTP verified':'OTP incorrect';
+          activity.innerHTML='<span class="ok">✓</span> '+(note||m.name); refreshStatus(); return;
+        }
+        if(m.type==='error'){ bubble('err','Problem: '+m.message); setConn('err','Error'); return; }
+      };
+      ws.onerror=()=>{ setConn('err','Connection failed'); reject(new Error('ws')); };
+      ws.onclose=()=>{ setConn('','Disconnected'); if(live) stopLive(); };
+    });
+  }
+  const send = obj => { if(ws && ws.readyState===1) ws.send(JSON.stringify(obj)); };
+
+  // ---------- mic
+  async function startLive(){
+    micBtn.disabled=true; hint.textContent='Connecting…';
+    try{
+      outCtx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
+      await outCtx.audioWorklet.addModule(modURL(PLAYER));
+      player=new AudioWorkletNode(outCtx,'player');
+      const gain=outCtx.createGain(); gain.gain.value=2.2;               // louder for phones
+      const limiter=outCtx.createDynamicsCompressor();                     // stops the boost from clipping
+      limiter.threshold.value=-6; limiter.knee.value=10; limiter.ratio.value=12; limiter.attack.value=0.003; limiter.release.value=0.25;
+      player.connect(gain); gain.connect(limiter); limiter.connect(outCtx.destination);
+      await outCtx.resume();
+
+      await connect();
+
+      micStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      inCtx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+      await inCtx.audioWorklet.addModule(modURL(RECORDER));
+      const src=inCtx.createMediaStreamSource(micStream);
+      recNode=new AudioWorkletNode(inCtx,'rec');
+      recNode.port.onmessage=e=>{
+        pending.push(new Uint8Array(e.data)); pendingLen+=e.data.byteLength;
+        if(pendingLen>=6400){ // ~200 ms of 16 kHz 16-bit audio
+          const all=new Uint8Array(pendingLen); let o=0; for(const p of pending){ all.set(p,o); o+=p.length; }
+          pending=[]; pendingLen=0; send({type:'audio',data:b64(all.buffer)});
+        }
+      };
+      src.connect(recNode); // no connect to destination: we don't want to hear ourselves
+      await inCtx.resume();
+
+      live=true; micBtn.classList.add('live'); micBtn.setAttribute('aria-label','Stop talking');
+      hint.textContent='Listening · tap to stop'; activity.textContent='Listening…';
+      bubble('sys','Live. Say the order number and what went wrong.');
+    }catch(err){
+      bubble('err', err.name==='NotAllowedError'?'Microphone blocked. Allow the microphone in the browser and try again.':'Could not start: '+err.message);
+      hint.textContent='Start talking'; await teardown();
+    }finally{ micBtn.disabled=false; }
+  }
+  async function teardown(){
+    try{ if(ws){ ws.onclose=null; ws.close(); } }catch(e){}
+    ws=null;
+    if(recNode){ recNode.disconnect(); recNode=null; }
+    if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+    if(inCtx){ await inCtx.close().catch(()=>{}); inCtx=null; }
+    if(player){ player.disconnect(); player=null; }
+    if(outCtx){ await outCtx.close().catch(()=>{}); outCtx=null; }
+    stopCam();
+  }
+  async function stopLive(){
+    live=false; micBtn.classList.remove('live'); micBtn.setAttribute('aria-label','Start talking');
+    hint.textContent='Start talking'; activity.textContent='Session ended.'; setConn('','Not connected');
+    await teardown();
+  }
+  micBtn.addEventListener('click',()=> live?stopLive():startLive());
+
+  // ---------- camera (1 frame per second, only while on)
+  async function startCam(){
+    if(!live){ bubble('sys','Start talking first, then turn on the camera.'); return; }
+    try{
+      // release any previous lens and give the phone 150 ms to free the sensor
+      if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; camEl.srcObject=null; await new Promise(r=>setTimeout(r,150)); }
+      try{
+        camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:640},height:{ideal:480}},audio:false});
+      }catch(e){ // device has no such lens (laptop): take whatever exists
+        camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:false});
+        const t=camStream.getVideoTracks()[0]; const fm=(t.getSettings&&t.getSettings().facingMode)||'user'; facing=fm;
+      }
+      camEl.srcObject=camStream; camEl.classList.toggle('mirror',facing==='user');
+      try{ await camEl.play(); }catch(e){}
+      camBox.classList.remove('off'); camBtn.classList.add('on');
+      if(camTimer) clearInterval(camTimer);
+      const cv=document.createElement('canvas'); const cx=cv.getContext('2d');
+      camTimer=setInterval(()=>{
+        if(camEl.readyState<3 || !camEl.videoWidth) return; // lens still switching: send nothing
+        cv.width=640; cv.height=Math.round(640*camEl.videoHeight/camEl.videoWidth);
+        cx.drawImage(camEl,0,0,cv.width,cv.height);
+        const data=cv.toDataURL('image/jpeg',0.6).split(',')[1];
+        send({type:'image',data});
+      },1000);
+      activity.textContent=(facing==='environment'?'Back camera on':'Front camera on')+' · hold the item with the label facing the phone.';
+    }catch(err){ bubble('err','Camera blocked or busy. Allow the camera in the browser and close other camera apps.'); }
+  }
+  function stopCam(){
+    if(camTimer){ clearInterval(camTimer); camTimer=null; }
+    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+    camEl.srcObject=null; camBox.classList.add('off'); camBtn.classList.remove('on');
+  }
+  camBtn.addEventListener('click',()=> camStream?stopCam():startCam());
+  $('flipBtn').addEventListener('click',async ()=>{ facing=(facing==='user')?'environment':'user'; await startCam(); });
+
+  // ---------- typed fallback
+  kbBtn.addEventListener('click',()=>{ typed.classList.toggle('hidden'); if(!typed.classList.contains('hidden')) typedIn.focus(); });
+  typed.addEventListener('submit',async e=>{
+    e.preventDefault(); const t=typedIn.value.trim(); if(!t) return;
+    if(!live){ await startLive(); if(!live) return; }
+    bubble('user',t); send({type:'text',text:t}); typedIn.value='';
+  });
+})();
+</script>
+</body>
+</html>

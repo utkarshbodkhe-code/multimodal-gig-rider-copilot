@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+google-adk
+google-genai
+google-cloud-firestore
+google-cloud-discoveryengine
+google-cloud-logging
